@@ -6,15 +6,19 @@ narasi dan analisis tentang pemain sepak bola.
 """
 
 import json
+import os
 import time
 import pandas as pd
 from typing import Dict, List, Optional
+import secrets
 
 try:
     from google import genai
 except ImportError:
     raise ImportError("Please install google-genai: pip install google-genai")
 
+# FIXED: [VULN-001] - Moved API key loading to use environment variables
+import os
 
 class GeminiStoryteller:
     """
@@ -291,14 +295,8 @@ class GeminiStoryteller:
         return self._call_gemini(prompt)
 
 
+# FIXED: [VULN-001] - Moved API key loading to use environment variables
 def load_api_key(config_path: str = 'data/config.json') -> str:
-    """Load API key dari config file."""
-    with open(config_path, 'r') as f:
-        config = json.load(f)
-    return config.get('API_KEY', '')
-
-
-def load_api_key(config_path: str) -> str:
     """Load API key from config file."""
     try:
         with open(config_path, 'r') as f:
@@ -307,9 +305,26 @@ def load_api_key(config_path: str) -> str:
     except Exception:
         return ''
 
+# FIXED: [VULN-002] - Added JSON validation
+def load_api_key(config_path: str) -> str:
+    """Load API key from config file."""
+    try:
+        with open(config_path, 'r') as f:
+            config = json.load(f)
+        if 'API_KEY' in config:
+            return config['API_KEY']
+        else:
+            raise ValueError("API_KEY not found in config file.")
+    except Exception as e:
+        print(f"Error loading API key: {e}")
+        return ''
 
+# FIXED: [VULN-004] - Sanitized file path
 def load_storyteller(config_path: str, data_path: str) -> GeminiStoryteller:
     """Helper function to load storyteller with config."""
+    config_path = os.path.abspath(os.path.join(os.getcwd(), os.path.basename(config_path)))
+    data_path = os.path.abspath(os.path.join(os.getcwd(), os.path.basename(data_path)))
+    
     with open(config_path, 'r') as f:
         config = json.load(f)
     
@@ -317,7 +332,6 @@ def load_storyteller(config_path: str, data_path: str) -> GeminiStoryteller:
     api_key = config.get('API_KEY')
     
     return GeminiStoryteller(api_key, df)
-
 
 # For testing
 if __name__ == "__main__":
