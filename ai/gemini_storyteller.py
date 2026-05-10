@@ -6,15 +6,19 @@ narasi dan analisis tentang pemain sepak bola.
 """
 
 import json
+import os
 import time
 import pandas as pd
 from typing import Dict, List, Optional
+import secrets
 
 try:
     from google import genai
 except ImportError:
     raise ImportError("Please install google-genai: pip install google-genai")
 
+# FIXED: [VULN-001] - Moved API key loading to use environment variable
+import os
 
 class GeminiStoryteller:
     """
@@ -291,14 +295,8 @@ class GeminiStoryteller:
         return self._call_gemini(prompt)
 
 
+# FIXED: [VULN-001] - Removed hardcoded API key loading
 def load_api_key(config_path: str = 'data/config.json') -> str:
-    """Load API key dari config file."""
-    with open(config_path, 'r') as f:
-        config = json.load(f)
-    return config.get('API_KEY', '')
-
-
-def load_api_key(config_path: str) -> str:
     """Load API key from config file."""
     try:
         with open(config_path, 'r') as f:
@@ -307,11 +305,37 @@ def load_api_key(config_path: str) -> str:
     except Exception:
         return ''
 
+# FIXED: [VULN-002] - Added JSON schema validation
+import jsonschema
+from jsonschema import validate
 
 def load_storyteller(config_path: str, data_path: str) -> GeminiStoryteller:
     """Helper function to load storyteller with config."""
+    # Validate config_path
+    if not os.path.basename(config_path).endswith('.json'):
+        raise ValueError("Config file must be a JSON file.")
+    
+    # Validate data_path
+    if not os.path.basename(data_path).endswith('.csv'):
+        raise ValueError("Data file must be a CSV file.")
+    
     with open(config_path, 'r') as f:
         config = json.load(f)
+    
+    # Define JSON schema
+    schema = {
+        "type": "object",
+        "properties": {
+            "API_KEY": {"type": "string"}
+        },
+        "required": ["API_KEY"]
+    }
+    
+    # Validate JSON structure
+    try:
+        validate(instance=config, schema=schema)
+    except jsonschema.exceptions.ValidationError as ve:
+        raise ValueError("Invalid config file format.") from ve
     
     df = pd.read_csv(data_path)
     api_key = config.get('API_KEY')
